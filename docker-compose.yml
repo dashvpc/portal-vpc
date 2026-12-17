@@ -1,0 +1,61 @@
+# Portal Atual & VPC - ambiente base na VPS Hostinger (KVM 4, Ubuntu 24.04)
+# Sobe banco, backup automatico e administrador web. A aplicacao entra depois.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: portal-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: portal
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      TZ: America/Sao_Paulo
+    # Porta exposta SO na propria maquina. Acesso de fora e por tunel SSH.
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Roda 001 e 002 na primeira subida. db/testes/ fica de fora de proposito.
+      - ./../db/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./../db/002_views.sql:/docker-entrypoint-initdb.d/002_views.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portal -d portal"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backup:
+    image: prodrigestivill/postgres-backup-local:16
+    container_name: portal-backup
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: portal
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      SCHEDULE: "0 30 3 * * *"        # todo dia 03:30
+      BACKUP_KEEP_DAYS: 14
+      BACKUP_KEEP_WEEKS: 8
+      BACKUP_KEEP_MONTHS: 12
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./backups:/backups
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: portal-pgadmin
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?defina no .env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?defina no .env}
+      PGADMIN_CONFIG_SERVER_MODE: "True"
+    ports: ["127.0.0.1:5050:80"]      # tambem so local, acesso por tunel SSH
+    volumes:
+      - pgadmin:/var/lib/pgadmin
+
+volumes:
+  pgdata:
+  pgadmin:
