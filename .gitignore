@@ -1,0 +1,23 @@
+# Segredos - nunca subir para o GitHub
+.env
+.env.*
+!.env.exemplo
+
+# Dependencias e build
+node_modules/
+dist/
+build/
+.next/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Backups e dumps do banco
+backups/
+*.dump
+*.sql.gz
+
+# Arquivos do sistema operacional
+.DS_Store
+Thumbs.db
